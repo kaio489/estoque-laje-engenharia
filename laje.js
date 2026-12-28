@@ -111,7 +111,7 @@ $('demoBtn').onclick=()=>location.href=location.pathname+'?demo=1';
 $('logout').onclick=async()=>{if(!MODE&&session){try{await request('/auth/v1/logout',{method:'POST'},true)}catch{}}sessionStorage.removeItem(SESSION);location.href=location.pathname};
 $('refresh').onclick=()=>sync();
 $('openNav').onclick=()=>$('sidebar').classList.add('open');$('closeNav').onclick=()=>$('sidebar').classList.remove('open');
-function go(p){if(!labels[p])return;page=p;search='';filter='';$('sidebar').classList.remove('open');render();window.scrollTo({top:0});}
+function go(p){if(!labels[p])return;page=p;search='';filter='';$('sidebar').classList.remove('open');render();window.scrollTo({top:0});if(p==='alexa'&&!MODE)loadAlexa();}
 function stockState(i){return i.qty<=0?['Sem estoque','red','empty']:i.qty<=i.minimum?['Atenção','warn','low']:['Em dia','','ok']}
 function loanState(l){return l.returned?['Devolvido','gray','returned']:l.due<today()?['Em atraso','red','late']:days(today(),l.due)<=data.settings.noticeDays?['Vence em breve','warn','due']:['Emprestado','','active']}
 function rentalCalc(r,at=today()){
@@ -197,7 +197,42 @@ function reports(){
  const d=reportData();return header('Relatórios','Consulte e exporte informações da operação.',action('export-xlsx','Exportar Excel','','secondary')+action('print','Imprimir / PDF','','primary'))+'<section class="card"><div class="report-filters"><label>Relatório<select id="reportKind">'+[['movements','Movimentações'],['stock','Estoque atual'],['rentals','Locações'],['loans','Empréstimos']].map(x=>option(x[0],x[1],reportKind)).join('')+'</select></label><label>De<input id="reportStart" type="date" value="'+reportStart+'"></label><label>Até<input id="reportEnd" type="date" value="'+reportEnd+'"></label></div><div class="card-head"><h2>'+d.rows.length+' registro(s)</h2><span class="muted">'+esc(reportKind==='stock'?'Estoque atual':df(reportStart)+' a '+df(reportEnd))+'</span></div>'+table(d.cols,d.rows.map(r=>r.map(esc)),'Nenhum registro no período','Altere o filtro ou registre novas operações.')+'</section>';
 }
 function history(){return header('Histórico','Rastreabilidade das operações realizadas no painel.')+'<section class="card">'+filt()+table(['Data e hora','Operação','Origem'],data.audit.filter(a=>match(a.description,a.source)).map(a=>[esc(stamp(a.date)),esc(a.description),status(a.source,'blue')]),'Nenhuma operação registrada','As alterações realizadas serão listadas aqui.')+'</section>'}
-function alexa(){return header('Assistente Alexa','Prepare o controle por voz no seu Echo Pop.')+'<div class="grid settings-grid">'+card('Integração por voz','<div class="info-box"><b>Skill ainda não vinculada.</b><br>O painel e o banco já estão preparados para receber a integração. A ativação requer uma Skill personalizada na conta Amazon Developer e autenticação segura.</div><div class="setting-row"><div><h3>Dispositivo</h3><p>Amazon Echo Pop</p></div>'+status('Planejado','gray')+'</div><div class="setting-row"><div><h3>Confirmação de lançamentos</h3><p>Solicitar confirmação antes de registrar alterações.</p></div>'+status('Planejado','gray')+'</div>')+card('Comandos planejados',['Alexa, abrir controle da Laje.','Consultar estoque de cimento.','Registrar saída de cinco sacos de cimento.','Quais locações estão vencendo?','Quais são meus compromissos de hoje?'].map(x=>'<div class="list-row"><span class="kpi-icon">◉</span><div class="grow">'+esc(x)+'</div></div>').join(''))+'</div>'}
+let alexaState=null,alexaCode=null,alexaLoading=false,alexaError='';
+const alexaEndpoint=C.url+'/functions/v1/laje-alexa';
+async function alexaRPC(actionName,skill=null){
+ if(MODE)throw Error('A conexão real está disponível somente na conta autorizada.');
+ await refreshSession();
+ return await request('/rest/v1/rpc/laje_alexa_owner',{method:'POST',body:JSON.stringify({p_action:actionName,p_skill:skill})},true);
+}
+async function loadAlexa(){
+ if(MODE||alexaLoading)return;
+ alexaLoading=true;alexaError='';
+ try{alexaState=await alexaRPC('status');if(alexaCode&&(!alexaState.codeExpires||Date.parse(alexaState.codeExpires)<=Date.now()))alexaCode=null}
+ catch(e){alexaError='Não foi possível consultar o vínculo. '+e.message}
+ finally{alexaLoading=false;if(page==='alexa')render()}
+}
+async function alexaChange(a,skill=null){
+ if(alexaLoading)throw Error('Aguarde a sincronização da Alexa.');
+ alexaLoading=true;
+ try{const result=await alexaRPC(a,skill);alexaState=result;alexaCode=a==='code'?result.code:null;alexaError='';if(page==='alexa')render()}
+ finally{alexaLoading=false}
+}
+function alexa(){
+ const cmds=['Alexa, abrir central da laje.','Consultar estoque de cimento.','Estoque baixo.','Quais locações estão vencendo?','Empréstimos vencendo.','Agenda de hoje.'];
+ if(MODE)return header('Assistente Alexa','Controle por voz no seu Echo Pop.')+card('Conexão protegida','<div class="info-box">Faça login na conta autorizada para configurar a Skill e vincular seu dispositivo. A demonstração nunca acessa a Alexa.</div>')+card('Comandos de consulta',cmds.map(x=>'<div class="list-row"><div class="grow">'+esc(x)+'</div></div>').join(''));
+ const a=alexaState||{},linked=a.linked,configured=a.configured,validCode=alexaCode&&a.codeExpires&&Date.parse(a.codeExpires)>Date.now();
+ const state=alexaError?status('Falha na consulta','red'):!alexaState?status('Verificando','gray'):linked?status('Vinculado'):configured?status('Aguardando vínculo','warn'):status('Não configurado','gray');
+ const panel='<div class="setting-row"><div><h3>Dispositivo autorizado</h3><p>Amazon Echo Pop · um dispositivo por vez</p></div>'+state+'</div>'+
+ (alexaError?'<div class="info-box">'+esc(alexaError)+'</div>':'')+
+ '<div class="setting-row"><div><h3>Skill ID</h3><p style="overflow-wrap:anywhere">'+esc(a.skillId||'Copie na Amazon Developer Console')+'</p></div>'+action('alexa-config',configured?'Editar':'Configurar')+'</div>'+
+ (configured?'<div class="setting-row"><div><h3>Código de pareamento</h3><p>Uso único · válido por 10 minutos</p></div>'+action('alexa-code','Gerar código','','primary')+'</div>':'')+
+ (validCode?'<div class="info-box"><p>Seu código de pareamento</p><b style="font-size:30px;letter-spacing:4px">'+esc(alexaCode)+'</b><p>Abra a Skill e diga “vincular código '+esc(alexaCode)+'”. Não compartilhe o código.</p></div>':'')+
+ (linked?'<div class="setting-row"><div><h3>Último acesso</h3><p>'+esc(stamp(a.lastSeen))+'</p></div>'+action('alexa-revoke','Desconectar')+'</div>':'')+
+ '<div class="setting-row"><div><h3>Lançamentos por voz</h3><p>Indisponíveis nesta etapa; somente consultas.</p></div>'+status('Protegido','gray')+'</div>'+
+ '<div class="info-box">Qualquer pessoa perto do dispositivo vinculado pode ouvir as consultas. Você pode revogar o vínculo a qualquer momento.</div>';
+ return header('Assistente Alexa','Vincule a Echo Pop à sua Central de Controle.',action('alexa-refresh','Atualizar status','','secondary'))+'<div class="grid settings-grid">'+card('Conexão da Alexa',panel)+card('Configurar na Amazon','<p class="muted">Crie uma Skill própria em português do Brasil e escolha hospedagem própria.</p><div class="setting-row"><div><h3>Endpoint HTTPS</h3><p style="overflow-wrap:anywhere">'+esc(alexaEndpoint)+'</p></div>'+action('alexa-endpoint','Copiar')+'</div><div class="setting-row"><div><h3>Modelo de voz</h3><p>Importe no editor JSON e compile a Skill.</p></div>'+action('alexa-model','Copiar JSON')+'</div><p><a href="alexa/pt-BR.json" download="pt-BR.json">Baixar modelo de voz (JSON)</a></p><p><a href="https://developer.amazon.com/alexa/console/ask" target="_blank" rel="noopener noreferrer">Abrir Amazon Developer Console</a></p>')+card('Comandos disponíveis',cmds.map(x=>'<div class="list-row"><span class="kpi-icon">◉</span><div class="grow">'+esc(x)+'</div></div>').join(''))+'</div>';
+}
+
 function settings(){return header('Configurações','Preferências da Central de Controle.')+'<div class="grid settings-grid">'+card('Alertas e lembretes','<div class="setting-row"><div><h3>Antecedência de alertas</h3><p>Empréstimos e locações próximos do vencimento.</p></div><b>'+esc(data.settings.noticeDays)+' dias</b></div>'+action('settings-edit','Editar antecedência','','secondary')+'<div class="setting-row"><div><h3>Alertas no painel</h3><p>Estoque baixo, vencimentos e agenda.</p></div>'+status('Ativo')+'</div><div class="setting-row"><div><h3>Notificações de navegador</h3><p>Quando o painel está aberto e o navegador permite.</p></div>'+action('notifications','Ativar')+'</div>')+card('Dados e acesso','<div class="setting-row"><div><h3>Armazenamento</h3><p>'+esc(MODE?'Demonstração local, sem sincronização.':'Supabase · acesso restrito por autenticação.')+'</p></div>'+status(MODE?'Demonstração':'Conectado',MODE?'warn':'')+'</div><div class="setting-row"><div><h3>Conta</h3><p>'+esc(MODE?'Nenhuma conta real':user?.email||'Usuário autorizado')+'</p></div></div><div class="setting-row"><div><h3>Backup</h3><p>Exportar uma cópia JSON de todos os registros.</p></div>'+action('backup','Exportar')+'</div>')+'</div>'}
 function field(name,label,value='',cfg={}){
  const {type='text',req=false,full=false,placeholder='',min,max,step,opts,readonly=false,maxlength=200}=cfg;
@@ -337,6 +372,12 @@ async function perform(a,key){
  case 'cal-mode':calMode=key;render();break;case 'cal-today':calendarDate=today();render();break;
  case 'cal-prev':case 'cal-next':{const delta=a==='cal-prev'?-1:1;if(calMode==='month'){const d=dateISO(calendarDate);calendarDate=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+delta,1)).toISOString().slice(0,10)}else calendarDate=addDays(calendarDate,delta*(calMode==='week'?7:1));render();break}
  case 'show-alerts':showAlerts();break;case 'settings-edit':openModal('Editar antecedência dos alertas',numField('days','Dias de antecedência',data.settings.noticeDays,0,1),async f=>{const v=number(f,'days');if(!Number.isInteger(v)||v>60)throw Error('Informe de 0 a 60 dias.');await change('Antecedência dos alertas atualizada',n=>n.settings.noticeDays=v)});break;
+ case 'alexa-refresh':await loadAlexa();break;
+ case 'alexa-config':openModal('Configurar Skill Alexa',textField('skill','Skill ID',alexaState?.skillId||'',true,true)+'<p class="muted full">Copie o identificador amzn1.ask.skill... da Amazon. Alterar a Skill desconecta o dispositivo anterior.</p>',async f=>{await alexaChange('configure',required(f,'skill','Skill ID'));notify('Skill configurada.')});break;
+ case 'alexa-code':await alexaChange('code');notify('Código de pareamento gerado.');break;
+ case 'alexa-revoke':openModal('Desconectar Alexa','<p class="full">Revogar o acesso por voz deste dispositivo? Você poderá vinculá-lo novamente com outro código.</p>',async()=>{await alexaChange('revoke');notify('Dispositivo desconectado.');},'Desconectar');break;
+ case 'alexa-endpoint':await navigator.clipboard.writeText(alexaEndpoint);notify('Endpoint copiado.');break;
+ case 'alexa-model':{const r=await fetch('alexa/pt-BR.json');if(!r.ok)throw Error('Modelo indisponível.');await navigator.clipboard.writeText(await r.text());notify('Modelo JSON copiado.');break;}
  case 'notifications':if(!('Notification' in window))notify('Notificações não disponíveis neste navegador.',true);else{const p=await Notification.requestPermission();notify(p==='granted'?'Notificações habilitadas enquanto o painel está aberto.':'Permissão não concedida.',p!=='granted');if(p==='granted')notifyPending(true)}break;
  case 'backup':downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Laje-backup-'+today()+'.json');notify('Backup exportado.');break;
  case 'export-xlsx':exportXlsx();break;case 'print':window.print();break;case 'seed':seed();break;
