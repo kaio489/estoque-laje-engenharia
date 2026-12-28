@@ -52,9 +52,13 @@ Deno.serve(async(req:Request)=>{
    return end(result.state==="linked"?"Dispositivo vinculado à Central da Laje. Agora diga estoque baixo, locações vencendo ou agenda de hoje.":result.state==="not_configured"?"A Skill ainda não foi configurada no painel.":result.state==="expired"?"O código expirou ou atingiu o limite de tentativas. Gere outro no painel.":"Código incorreto. Confira no painel.",200,true);
   }
   const help=request.type==="LaunchRequest"||name==="AMAZON.HelpIntent"||name==="AMAZON.FallbackIntent";
-  stage="status_rpc";const result=await machine(skill,identity,help?"status":"data");
+  stage="status_rpc";const result=await machine(skill,identity,request.type==="LaunchRequest"?"launch":help?"status":"data");
+  if(result.state==="approval_required"&&/^\d{6}$/.test(result.challenge)){
+   const spoken=String(result.challenge).split("").join(", ");
+   return end("Confirme no painel da Laje o número que vou falar: "+spoken+". Repito: "+spoken+". Depois de confirmar, abra esta Skill novamente.");
+  }
   if(result.state==="not_configured")return end("A Skill ainda não foi configurada na Central da Laje.");
-  if(result.state!=="linked")return end("Este dispositivo ainda não está vinculado. Abra Assistente Alexa no painel da Laje, gere um código e diga vincular código seguido do número.",200,true);
+  if(result.state!=="linked")return end("Este dispositivo ainda não está vinculado. Abra Assistente Alexa no painel da Laje, clique em vincular pelo painel e depois abra esta Skill novamente.",200,true);
   if(name==="AMAZON.FallbackIntent")return end("Não entendi esse pedido. Tente dizer estoque baixo, consultar estoque de cimento, locações vencendo ou agenda de hoje.",200,true);
   if(help)return end("Bem-vindo à Central da Laje. Diga consultar estoque de cimento, estoque baixo, locações vencendo, empréstimos vencendo ou agenda de hoje.",200,true);
   if(!result.data)return end("Não foi possível consultar a Central da Laje agora.");
