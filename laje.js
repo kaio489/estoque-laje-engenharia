@@ -214,18 +214,21 @@ async function loadAlexa(){
 async function alexaChange(a,skill=null){
  if(alexaLoading)throw Error('Aguarde a sincronização da Alexa.');
  alexaLoading=true;
- try{const result=await alexaRPC(a,skill);alexaState=result;alexaCode=a==='code'?result.code:null;alexaError='';if(page==='alexa')render()}
+ try{const result=await alexaRPC(a,skill);alexaState=result;alexaCode=a==='code'?result.code:null;alexaError='';if(page==='alexa')render();return result}
  finally{alexaLoading=false}
 }
 function alexa(){
  const cmds=['Alexa, abrir laje engenharia.','Consultar estoque de cimento.','Estoque baixo.','Quais locações estão vencendo?','Empréstimos vencendo.','Agenda de hoje.'];
  if(MODE)return header('Assistente Alexa','Controle por voz no seu Echo Pop.')+card('Conexão protegida','<div class="info-box">Faça login na conta autorizada para configurar a Skill e vincular seu dispositivo. A demonstração nunca acessa a Alexa.</div>')+card('Comandos de consulta',cmds.map(x=>'<div class="list-row"><div class="grow">'+esc(x)+'</div></div>').join(''));
  const a=alexaState||{},linked=a.linked,configured=a.configured,validCode=alexaCode&&a.codeExpires&&Date.parse(a.codeExpires)>Date.now();
+ const approvalActive=a.approvalExpires&&Date.parse(a.approvalExpires)>Date.now();
  const state=alexaError?status('Falha na consulta','red'):!alexaState?status('Verificando','gray'):linked?status('Vinculado'):configured?status('Aguardando vínculo','warn'):status('Não configurado','gray');
  const panel='<div class="setting-row"><div><h3>Dispositivo autorizado</h3><p>Amazon Echo Pop · um dispositivo por vez</p></div>'+state+'</div>'+
  (alexaError?'<div class="info-box">'+esc(alexaError)+'</div>':'')+
  '<div class="setting-row"><div><h3>Skill ID</h3><p style="overflow-wrap:anywhere">'+esc(a.skillId||'Copie na Amazon Developer Console')+'</p></div>'+action('alexa-config',configured?'Editar':'Configurar')+'</div>'+
- (configured?'<div class="setting-row"><div><h3>Código de pareamento</h3><p>Uso único · válido por 10 minutos</p></div>'+action('alexa-code','Gerar código','','primary')+'</div>':'')+
+ (configured?'<div class="setting-row"><div><h3>Vincular pelo painel</h3><p>A Alexa fala um número. Você confirma aqui, sem precisar ditar um código.</p></div>'+action('alexa-start-approval',approvalActive?'Reiniciar':'Vincular pelo painel','','primary')+'</div>':'')+
+ (approvalActive?'<div class="info-box"><b>Pareamento aberto por 10 minutos.</b><p>Abra a Skill no aparelho que deseja vincular, usando o nome de invocação configurado na Amazon. A Alexa vai falar um número de seis dígitos. Clique em Confirmar número e digite o número que ouviu.</p>'+action('alexa-confirm-approval','Confirmar número','','primary')+'</div>':'')+
+ (configured?'<div class="setting-row"><div><h3>Alternativa: código por voz</h3><p>Uso único · válido por 10 minutos</p></div>'+action('alexa-code','Gerar código','','secondary')+'</div>':'')+
  (validCode?'<div class="info-box"><p>Seu código de pareamento</p><b style="font-size:30px;letter-spacing:4px">'+esc(alexaCode)+'</b><p>Abra a Skill e diga “vincular código '+esc(alexaCode)+'”. Não compartilhe o código.</p></div>':'')+
  (linked?'<div class="setting-row"><div><h3>Último acesso</h3><p>'+esc(stamp(a.lastSeen))+'</p></div>'+action('alexa-revoke','Desconectar')+'</div>':'')+
  '<div class="setting-row"><div><h3>Lançamentos por voz</h3><p>Indisponíveis nesta etapa; somente consultas.</p></div>'+status('Protegido','gray')+'</div>'+
@@ -374,6 +377,8 @@ async function perform(a,key){
  case 'show-alerts':showAlerts();break;case 'settings-edit':openModal('Editar antecedência dos alertas',numField('days','Dias de antecedência',data.settings.noticeDays,0,1),async f=>{const v=number(f,'days');if(!Number.isInteger(v)||v>60)throw Error('Informe de 0 a 60 dias.');await change('Antecedência dos alertas atualizada',n=>n.settings.noticeDays=v)});break;
  case 'alexa-refresh':await loadAlexa();break;
  case 'alexa-config':openModal('Configurar Skill Alexa',textField('skill','Skill ID',alexaState?.skillId||'',true,true)+'<p class="muted full">Copie o identificador amzn1.ask.skill... da Amazon. Alterar a Skill desconecta o dispositivo anterior.</p>',async f=>{await alexaChange('configure',required(f,'skill','Skill ID'));notify('Skill configurada.')});break;
+ case 'alexa-start-approval':await alexaChange('start_approval');notify('Abra a Skill e ouça o número de confirmação.');break;
+ case 'alexa-confirm-approval':openModal('Confirmar dispositivo',field('challenge','Número de seis dígitos falado pela Alexa','',{req:true,full:true,maxlength:6,placeholder:'000000'})+'<p class="muted full">Confirme apenas o número recebido no aparelho que deseja vincular.</p>',async f=>{const code=required(f,'challenge','Número').trim();if(!/^[0-9]{6}$/.test(code))throw Error('Digite os seis dígitos.');const result=await alexaChange('approve',code);if(result.approvalError)throw Error(result.approvalError);if(!result.linked)throw Error('Não foi possível confirmar o dispositivo.');notify('Alexa vinculada! Abra a Skill novamente.')},'Confirmar');break;
  case 'alexa-code':await alexaChange('code');notify('Código de pareamento gerado.');break;
  case 'alexa-revoke':openModal('Desconectar Alexa','<p class="full">Revogar o acesso por voz deste dispositivo? Você poderá vinculá-lo novamente com outro código.</p>',async()=>{await alexaChange('revoke');notify('Dispositivo desconectado.');},'Desconectar');break;
  case 'alexa-endpoint':await navigator.clipboard.writeText(alexaEndpoint);notify('Endpoint copiado.');break;
