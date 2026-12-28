@@ -42,20 +42,23 @@ Deno.serve(async(req:Request)=>{
   if(request.type==="SessionEndedRequest")return new Response(JSON.stringify({version:"1.0",response:{}}),{headers:{"Content-Type":"application/json"}});
   if(!["LaunchRequest","IntentRequest"].includes(request.type))return reject(400,"unsupported_request_type");
   const name=request.intent?.name,slots=request.intent?.slots;
+  const knownIntents=new Set(["VincularIntent","EstoqueIntent","EstoqueBaixoIntent","LocacoesIntent","EmprestimosIntent","AgendaIntent","AMAZON.HelpIntent","AMAZON.StopIntent","AMAZON.CancelIntent","AMAZON.FallbackIntent"]);
+  console.info("[laje-alexa] accepted",request.type,knownIntents.has(name)?name:"none");
   if(name==="AMAZON.CancelIntent"||name==="AMAZON.StopIntent")return end("Até logo.");
   if(name==="VincularIntent"){
    const code=String(slots?.codigo?.value??"").replace(/\s/g,"");
    if(!/^\d{8}$/.test(code))return end("Diga vincular código, seguido do número de oito dígitos mostrado no painel.",200,true);
    stage="pairing_rpc";const result=await machine(skill,identity,"pair",code);
-   return end(result.state==="linked"?"Dispositivo vinculado à Central da Laje. Agora você pode consultar estoque, locações e agenda.":result.state==="not_configured"?"A Skill ainda não foi configurada no painel.":result.state==="expired"?"O código expirou ou atingiu o limite de tentativas. Gere outro no painel.":"Código incorreto. Confira no painel.");
+   return end(result.state==="linked"?"Dispositivo vinculado à Central da Laje. Agora diga estoque baixo, locações vencendo ou agenda de hoje.":result.state==="not_configured"?"A Skill ainda não foi configurada no painel.":result.state==="expired"?"O código expirou ou atingiu o limite de tentativas. Gere outro no painel.":"Código incorreto. Confira no painel.",200,true);
   }
   const help=request.type==="LaunchRequest"||name==="AMAZON.HelpIntent"||name==="AMAZON.FallbackIntent";
   stage="status_rpc";const result=await machine(skill,identity,help?"status":"data");
   if(result.state==="not_configured")return end("A Skill ainda não foi configurada na Central da Laje.");
   if(result.state!=="linked")return end("Este dispositivo ainda não está vinculado. Abra Assistente Alexa no painel da Laje, gere um código e diga vincular código seguido do número.",200,true);
+  if(name==="AMAZON.FallbackIntent")return end("Não entendi esse pedido. Tente dizer estoque baixo, consultar estoque de cimento, locações vencendo ou agenda de hoje.",200,true);
   if(help)return end("Bem-vindo à Central da Laje. Diga consultar estoque de cimento, estoque baixo, locações vencendo, empréstimos vencendo ou agenda de hoje.",200,true);
   if(!result.data)return end("Não foi possível consultar a Central da Laje agora.");
-  stage="voice_response";return end(answer(name,slots,result.data));
+  stage="voice_response";return end(answer(name,slots,result.data)+" O que mais deseja consultar?",200,true);
  }catch(e){
   // Classify errors without writing user/device IDs, header values, request contents or credentials.
   const msg=String((e as {message?:unknown})?.message??"").toLowerCase();
