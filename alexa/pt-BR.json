@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "central da laje",
+      "invocationName": "laje engenharia",
       "intents": [
         {
           "name": "VincularIntent",
@@ -29,7 +29,15 @@
             "consultar estoque de {item}",
             "quanto tem de {item}",
             "qual o estoque de {item}",
-            "consultar item {item}"
+            "consultar item {item}",
+            "quanto de {item} temos",
+            "tem {item} no estoque",
+            "quantos {item} temos",
+            "me diga o estoque de {item}",
+            "consultar quantidade de {item}",
+            "quantidade de {item}",
+            "quanto temos de {item}",
+            "saldo de {item}"
           ]
         },
         {
@@ -37,7 +45,14 @@
           "samples": [
             "estoque baixo",
             "quais itens estão acabando",
-            "itens com estoque baixo"
+            "itens com estoque baixo",
+            "o que está faltando no estoque",
+            "quais materiais estão acabando",
+            "quais produtos estão com estoque baixo",
+            "materiais em falta",
+            "itens em falta",
+            "o que está acabando",
+            "verificar estoque baixo"
           ]
         },
         {
@@ -45,7 +60,13 @@
           "samples": [
             "locações vencendo",
             "quais locações estão vencendo",
-            "vencimento das locações"
+            "vencimento das locações",
+            "quais locações vencem",
+            "tem locação vencendo",
+            "aluguéis vencendo",
+            "quais aluguéis estão vencendo",
+            "quais equipamentos alugados estão vencendo",
+            "consultar locações"
           ]
         },
         {
@@ -53,7 +74,12 @@
           "samples": [
             "empréstimos vencendo",
             "quais empréstimos estão atrasados",
-            "prazo dos empréstimos"
+            "prazo dos empréstimos",
+            "quais empréstimos vencem",
+            "tem empréstimo atrasado",
+            "empréstimos atrasados",
+            "consultar empréstimos",
+            "quais devoluções estão atrasadas"
           ]
         },
         {
@@ -61,7 +87,15 @@
           "samples": [
             "agenda de hoje",
             "quais são os compromissos de hoje",
-            "compromissos de hoje"
+            "compromissos de hoje",
+            "o que tenho para hoje",
+            "o que tem na agenda hoje",
+            "minha agenda de hoje",
+            "quais são meus compromissos hoje",
+            "tem compromisso hoje",
+            "o que está agendado para hoje",
+            "consultar agenda",
+            "agenda"
           ]
         },
         {
