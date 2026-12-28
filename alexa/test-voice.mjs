@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {answer} from "../supabase/functions/laje-alexa/voice.mjs";
+const at=new Date("2026-12-28T15:00Z");
+const data={noticeDays:5,items:[{id:"a",name:"Cimento",qty:3,minimum:4,unit:"sacos"},{id:"b",name:"Cimento branco",qty:12,minimum:2,unit:"sacos"}],loans:[{item:"a",due:"2026-12-27"},{item:"b",returned:"2026-12-21",due:"2026-12-25"}],rentals:[{name:"Betoneira",start:"2026-11-29",mode:"month"},{name:"Locação devolvida",start:"2026-12-01",returned:"2026-12-12",mode:"month"}],events:[{title:"Reunião",date:"2026-12-28",time:"09:00"},{title:"Feito",date:"2026-12-28",done:true}]};
+assert.match(answer("EstoqueIntent",{item:{value:"cimento"}},data,at),/3 sacos/);
+assert.match(answer("EstoqueIntent",{item:{value:"não existe"}},data,at),/Não encontrei/);
+assert.match(answer("EstoqueBaixoIntent",{},data,at),/Cimento, 3/);
+assert.match(answer("AgendaIntent",{},data,at),/Reunião/);
+assert.doesNotMatch(answer("AgendaIntent",{},data,at),/Feito/);
+assert.match(answer("LocacoesIntent",{},data,at),/Betoneira, 28 de dezembro/);
+assert.doesNotMatch(answer("LocacoesIntent",{},data,at),/devolvida/);
+assert.match(answer("EmprestimosIntent",{},data,at),/Cimento, 27 de dezembro/);
+assert.doesNotMatch(answer("EmprestimosIntent",{},data,at),/branco/);
+assert.match(answer("Unknown",{},data,at),/consultar estoque/);
+console.log("PASS: consultas, estoque baixo, agenda, locações de 30 dias, empréstimos e exclusão de devolvidos/concluídos.");
