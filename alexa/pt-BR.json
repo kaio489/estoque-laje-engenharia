@@ -1,0 +1,86 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "central da laje",
+      "intents": [
+        {
+          "name": "VincularIntent",
+          "slots": [
+            {
+              "name": "codigo",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
+          "samples": [
+            "vincular código {codigo}",
+            "conectar com código {codigo}",
+            "parear código {codigo}"
+          ]
+        },
+        {
+          "name": "EstoqueIntent",
+          "slots": [
+            {
+              "name": "item",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "consultar estoque de {item}",
+            "quanto tem de {item}",
+            "qual o estoque de {item}",
+            "consultar item {item}"
+          ]
+        },
+        {
+          "name": "EstoqueBaixoIntent",
+          "samples": [
+            "estoque baixo",
+            "quais itens estão acabando",
+            "itens com estoque baixo"
+          ]
+        },
+        {
+          "name": "LocacoesIntent",
+          "samples": [
+            "locações vencendo",
+            "quais locações estão vencendo",
+            "vencimento das locações"
+          ]
+        },
+        {
+          "name": "EmprestimosIntent",
+          "samples": [
+            "empréstimos vencendo",
+            "quais empréstimos estão atrasados",
+            "prazo dos empréstimos"
+          ]
+        },
+        {
+          "name": "AgendaIntent",
+          "samples": [
+            "agenda de hoje",
+            "quais são os compromissos de hoje",
+            "compromissos de hoje"
+          ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        }
+      ]
+    }
+  }
+}
