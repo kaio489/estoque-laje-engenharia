@@ -218,7 +218,7 @@ async function alexaChange(a,skill=null){
  finally{alexaLoading=false}
 }
 function alexa(){
- const cmds=['Alexa, abrir central da laje.','Consultar estoque de cimento.','Estoque baixo.','Quais locações estão vencendo?','Empréstimos vencendo.','Agenda de hoje.'];
+ const cmds=['Alexa, abrir laje engenharia.','Consultar estoque de cimento.','Estoque baixo.','Quais locações estão vencendo?','Empréstimos vencendo.','Agenda de hoje.'];
  if(MODE)return header('Assistente Alexa','Controle por voz no seu Echo Pop.')+card('Conexão protegida','<div class="info-box">Faça login na conta autorizada para configurar a Skill e vincular seu dispositivo. A demonstração nunca acessa a Alexa.</div>')+card('Comandos de consulta',cmds.map(x=>'<div class="list-row"><div class="grow">'+esc(x)+'</div></div>').join(''));
  const a=alexaState||{},linked=a.linked,configured=a.configured,validCode=alexaCode&&a.codeExpires&&Date.parse(a.codeExpires)>Date.now();
  const state=alexaError?status('Falha na consulta','red'):!alexaState?status('Verificando','gray'):linked?status('Vinculado'):configured?status('Aguardando vínculo','warn'):status('Não configurado','gray');
